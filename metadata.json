@@ -1,0 +1,6 @@
+{
+  "name": "AppHub",
+  "description": "Real-time Android app distribution marketplace with a full user panel and admin control dashboard powered by Firebase Firestore.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

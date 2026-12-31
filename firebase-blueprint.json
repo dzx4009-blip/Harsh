@@ -1,0 +1,210 @@
+{
+  "entities": {
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Authorized administrator document granting full control dashboard privileges.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID of the administrator." },
+        "email": { "type": "string", "description": "Verified email address of the administrator." },
+        "addedBy": { "type": "string", "description": "UID of the admin who granted access." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["uid", "email", "addedBy", "createdAt"]
+    },
+    "StoreConfig": {
+      "title": "StoreConfig",
+      "description": "Singleton real-time configuration controlling global marketplace behavior.",
+      "type": "object",
+      "properties": {
+        "storeName": { "type": "string", "description": "Display title of the marketplace." },
+        "tagline": { "type": "string", "description": "Subtitle displayed on the hero banner." },
+        "supportEmail": { "type": "string", "description": "Contact email shown to users." },
+        "maintenanceMode": { "type": "boolean", "description": "When true, non-admin users see a live maintenance banner." },
+        "allowReviews": { "type": "boolean", "description": "When false, new review submissions are paused." },
+        "allowDownloads": { "type": "boolean", "description": "When false, app install/download actions are paused." },
+        "telegramUrl": { "type": "string", "description": "Optional HTTPS link for Telegram channel CTA." },
+        "websiteUrl": { "type": "string", "description": "Optional HTTPS link for official website." },
+        "youtubeUrl": { "type": "string", "description": "Optional HTTPS link for YouTube channel." },
+        "instagramUrl": { "type": "string", "description": "Optional HTTPS link for Instagram profile." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedBy": { "type": "string", "description": "UID of the admin who last updated settings." }
+      },
+      "required": ["storeName", "tagline", "supportEmail", "maintenanceMode", "allowReviews", "allowDownloads", "updatedAt", "updatedBy"]
+    },
+    "AppListing": {
+      "title": "AppListing",
+      "description": "Published or draft Android application listing managed from the Admin Control Dashboard.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Application display name." },
+        "packageName": { "type": "string", "description": "Android package identifier." },
+        "category": { "type": "string", "enum": ["Productivity", "Tools", "Media", "Social", "Finance", "Education", "Games", "Other"] },
+        "developer": { "type": "string", "description": "Publisher or developer name." },
+        "versionName": { "type": "string", "description": "Human-readable version string." },
+        "versionCode": { "type": "integer", "description": "Numeric build version code." },
+        "sizeMb": { "type": "number", "description": "Download size in megabytes." },
+        "downloadUrl": { "type": "string", "description": "HTTPS link to APK download or Play Store listing." },
+        "iconUrl": { "type": "string", "description": "Optional HTTPS image URL for app icon." },
+        "accentColorHex": { "type": "string", "description": "Hex accent color used for icon fallback badge." },
+        "description": { "type": "string", "description": "Full application description." },
+        "changelog": { "type": "string", "description": "Release notes for latest version." },
+        "published": { "type": "boolean", "description": "Whether visible to regular users in the marketplace." },
+        "featured": { "type": "boolean", "description": "Whether highlighted in the featured showcase." },
+        "installCount": { "type": "integer", "description": "Total real-time installs recorded across users." },
+        "createdBy": { "type": "string", "description": "Admin UID who created the listing." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["name", "packageName", "category", "developer", "versionName", "versionCode", "sizeMb", "downloadUrl", "accentColorHex", "description", "published", "featured", "installCount", "createdBy", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile containing PII isolated strictly to owner and admins.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "email": { "type": "string", "description": "User email address (PII)." },
+        "photoUrl": { "type": "string", "description": "Optional avatar URL." },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "blocked": { "type": "boolean", "description": "Whether admin suspended this account." },
+        "installsTotal": { "type": "integer", "description": "Count of installs initiated by this user." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "lastSeenAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "email", "role", "blocked", "installsTotal", "createdAt", "updatedAt", "lastSeenAt"]
+    },
+    "InstalledAppRecord": {
+      "title": "InstalledAppRecord",
+      "description": "Per-user record of an app installed/downloaded through AppHub.",
+      "type": "object",
+      "properties": {
+        "appId": { "type": "string" },
+        "appName": { "type": "string" },
+        "packageName": { "type": "string" },
+        "versionName": { "type": "string" },
+        "accentColorHex": { "type": "string" },
+        "installedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["appId", "appName", "packageName", "versionName", "accentColorHex", "installedAt"]
+    },
+    "SavedAppRecord": {
+      "title": "SavedAppRecord",
+      "description": "Per-user bookmarked/wishlist app entry.",
+      "type": "object",
+      "properties": {
+        "appId": { "type": "string" },
+        "savedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["appId", "savedAt"]
+    },
+    "InstallEvent": {
+      "title": "InstallEvent",
+      "description": "Live install telemetry event visible to the initiating user and admins.",
+      "type": "object",
+      "properties": {
+        "appId": { "type": "string" },
+        "appName": { "type": "string" },
+        "packageName": { "type": "string" },
+        "versionName": { "type": "string" },
+        "userId": { "type": "string" },
+        "userDisplayName": { "type": "string" },
+        "deviceModel": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["appId", "appName", "packageName", "versionName", "userId", "userDisplayName", "deviceModel", "createdAt"]
+    },
+    "AppReview": {
+      "title": "AppReview",
+      "description": "User rating and review for a specific app; one document per user per app.",
+      "type": "object",
+      "properties": {
+        "appId": { "type": "string" },
+        "appName": { "type": "string" },
+        "userId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string" },
+        "hidden": { "type": "boolean", "description": "Admin moderation flag hiding review from public." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["appId", "appName", "userId", "authorName", "rating", "comment", "hidden", "createdAt", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Real-time broadcast message published by admins to all users.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "severity": { "type": "string", "enum": ["info", "success", "warning", "urgent"] },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["title", "message", "severity", "active", "createdBy", "createdAt", "updatedAt"]
+    },
+    "AppRequest": {
+      "title": "AppRequest",
+      "description": "User-submitted app request or bug report reviewed in the Admin Dashboard.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "title": { "type": "string" },
+        "details": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "completed"] },
+        "adminNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "authorName", "title", "details", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "AdminMember" },
+      "description": "Registry of delegated admin UIDs."
+    },
+    "/config/{configId}": {
+      "schema": { "$ref": "StoreConfig" },
+      "description": "Store-wide real-time settings singleton (/config/store)."
+    },
+    "/apps/{appId}": {
+      "schema": { "$ref": "AppListing" },
+      "description": "Marketplace app catalog listings."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Private user profiles isolated to owner and admins."
+    },
+    "/users/{userId}/installed_apps/{appId}": {
+      "schema": { "$ref": "InstalledAppRecord" },
+      "description": "Installed app records scoped to userId."
+    },
+    "/users/{userId}/saved_apps/{appId}": {
+      "schema": { "$ref": "SavedAppRecord" },
+      "description": "Bookmarked/saved app entries scoped to userId."
+    },
+    "/installs/{installId}": {
+      "schema": { "$ref": "InstallEvent" },
+      "description": "Real-time install event log for telemetry."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "AppReview" },
+      "description": "User reviews keyed deterministically as {appId}_{userId}."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "Announcement" },
+      "description": "Broadcast banners controlled from the Admin Dashboard."
+    },
+    "/app_requests/{requestId}": {
+      "schema": { "$ref": "AppRequest" },
+      "description": "User requests and support reports triaged by admins."
+    }
+  }
+}

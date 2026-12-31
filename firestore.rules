@@ -1,0 +1,327 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(value) {
+      return value is timestamp && value <= request.time;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Verified email check prevents email spoofing; delegated admins live in /admins/{uid}
+    function isAdmin() {
+      return isSignedIn() && (
+        ('email_verified' in request.auth.token &&
+         request.auth.token.email_verified == true &&
+         'email' in request.auth.token &&
+         request.auth.token.email == 'doxzdx@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidHttpsUrl(url) {
+      return url is string && url.size() >= 8 && url.size() <= 500 && url.matches('^https://.*');
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+    function isValidAdminMember(data) {
+      return data.keys().hasAll(['uid', 'email', 'addedBy', 'createdAt']) &&
+             data.keys().hasOnly(['uid', 'email', 'addedBy', 'createdAt']) &&
+             isValidId(data.uid) &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+             isValidId(data.addedBy) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidStoreConfig(data) {
+      return data.keys().hasAll(['storeName', 'tagline', 'supportEmail', 'maintenanceMode', 'allowReviews', 'allowDownloads', 'updatedAt', 'updatedBy']) &&
+             data.keys().hasOnly(['storeName', 'tagline', 'supportEmail', 'maintenanceMode', 'allowReviews', 'allowDownloads', 'telegramUrl', 'websiteUrl', 'youtubeUrl', 'instagramUrl', 'updatedAt', 'updatedBy']) &&
+             data.storeName is string && data.storeName.size() >= 2 && data.storeName.size() <= 60 &&
+             data.tagline is string && data.tagline.size() >= 2 && data.tagline.size() <= 140 &&
+             data.supportEmail is string && data.supportEmail.size() >= 3 && data.supportEmail.size() <= 200 &&
+             data.maintenanceMode is bool &&
+             data.allowReviews is bool &&
+             data.allowDownloads is bool &&
+             (!('telegramUrl' in data) || data.telegramUrl == '' || isValidHttpsUrl(data.telegramUrl)) &&
+             (!('websiteUrl' in data) || data.websiteUrl == '' || isValidHttpsUrl(data.websiteUrl)) &&
+             (!('youtubeUrl' in data) || data.youtubeUrl == '' || isValidHttpsUrl(data.youtubeUrl)) &&
+             (!('instagramUrl' in data) || data.instagramUrl == '' || isValidHttpsUrl(data.instagramUrl)) &&
+             isValidTimestamp(data.updatedAt) &&
+             isValidId(data.updatedBy);
+    }
+
+    function isValidAppCategory(category) {
+      return category in ['Productivity', 'Tools', 'Media', 'Social', 'Finance', 'Education', 'Games', 'Other'];
+    }
+
+    function isValidApp(data) {
+      return data.keys().hasAll([
+               'name', 'packageName', 'category', 'developer', 'versionName',
+               'versionCode', 'sizeMb', 'downloadUrl', 'accentColorHex',
+               'description', 'published', 'featured', 'installCount',
+               'createdBy', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'name', 'packageName', 'category', 'developer', 'versionName',
+               'versionCode', 'sizeMb', 'downloadUrl', 'iconUrl', 'accentColorHex',
+               'description', 'changelog', 'published', 'featured', 'installCount',
+               'createdBy', 'createdAt', 'updatedAt'
+             ]) &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 60 &&
+             data.packageName is string && data.packageName.size() >= 3 && data.packageName.size() <= 140 &&
+             data.packageName.matches('^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$') &&
+             isValidAppCategory(data.category) &&
+             data.developer is string && data.developer.size() >= 2 && data.developer.size() <= 80 &&
+             data.versionName is string && data.versionName.size() >= 1 && data.versionName.size() <= 30 &&
+             data.versionCode is int && data.versionCode >= 1 && data.versionCode <= 10000000 &&
+             (data.sizeMb is int || data.sizeMb is float) && data.sizeMb >= 0.1 && data.sizeMb <= 5000 &&
+             isValidHttpsUrl(data.downloadUrl) &&
+             (!('iconUrl' in data) || data.iconUrl == '' || isValidHttpsUrl(data.iconUrl)) &&
+             data.accentColorHex is string && data.accentColorHex.matches('^#[0-9A-Fa-f]{6}$') &&
+             data.description is string && data.description.size() >= 5 && data.description.size() <= 2000 &&
+             (!('changelog' in data) || (data.changelog is string && data.changelog.size() <= 1000)) &&
+             data.published is bool &&
+             data.featured is bool &&
+             data.installCount is int && data.installCount >= 0 &&
+             isValidId(data.createdBy) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll([
+               'userId', 'displayName', 'email', 'role', 'blocked',
+               'installsTotal', 'createdAt', 'updatedAt', 'lastSeenAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'displayName', 'email', 'photoUrl', 'role', 'blocked',
+               'installsTotal', 'createdAt', 'updatedAt', 'lastSeenAt'
+             ]) &&
+             isValidId(data.userId) &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+             (!('photoUrl' in data) || data.photoUrl == '' || isValidHttpsUrl(data.photoUrl)) &&
+             data.role in ['user', 'admin'] &&
+             data.blocked is bool &&
+             data.installsTotal is int && data.installsTotal >= 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt) &&
+             isValidTimestamp(data.lastSeenAt);
+    }
+
+    function isValidInstalledApp(data) {
+      return data.keys().hasAll(['appId', 'appName', 'packageName', 'versionName', 'accentColorHex', 'installedAt']) &&
+             data.keys().hasOnly(['appId', 'appName', 'packageName', 'versionName', 'accentColorHex', 'installedAt']) &&
+             isValidId(data.appId) &&
+             data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 60 &&
+             data.packageName is string && data.packageName.size() >= 3 && data.packageName.size() <= 140 &&
+             data.versionName is string && data.versionName.size() >= 1 && data.versionName.size() <= 30 &&
+             data.accentColorHex is string && data.accentColorHex.matches('^#[0-9A-Fa-f]{6}$') &&
+             isValidTimestamp(data.installedAt);
+    }
+
+    function isValidSavedApp(data) {
+      return data.keys().hasAll(['appId', 'savedAt']) &&
+             data.keys().hasOnly(['appId', 'savedAt']) &&
+             isValidId(data.appId) &&
+             isValidTimestamp(data.savedAt);
+    }
+
+    function isValidInstallEvent(data) {
+      return data.keys().hasAll(['appId', 'appName', 'packageName', 'versionName', 'userId', 'userDisplayName', 'deviceModel', 'createdAt']) &&
+             data.keys().hasOnly(['appId', 'appName', 'packageName', 'versionName', 'userId', 'userDisplayName', 'deviceModel', 'createdAt']) &&
+             isValidId(data.appId) &&
+             data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 60 &&
+             data.packageName is string && data.packageName.size() >= 3 && data.packageName.size() <= 140 &&
+             data.versionName is string && data.versionName.size() >= 1 && data.versionName.size() <= 30 &&
+             isValidId(data.userId) &&
+             data.userDisplayName is string && data.userDisplayName.size() >= 1 && data.userDisplayName.size() <= 80 &&
+             data.deviceModel is string && data.deviceModel.size() >= 1 && data.deviceModel.size() <= 80 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll(['appId', 'appName', 'userId', 'authorName', 'rating', 'comment', 'hidden', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['appId', 'appName', 'userId', 'authorName', 'rating', 'comment', 'hidden', 'createdAt', 'updatedAt']) &&
+             isValidId(data.appId) &&
+             data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 60 &&
+             isValidId(data.userId) &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+             data.comment is string && data.comment.size() >= 1 && data.comment.size() <= 1000 &&
+             data.hidden is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['title', 'message', 'severity', 'active', 'createdBy', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['title', 'message', 'severity', 'active', 'createdBy', 'createdAt', 'updatedAt']) &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+             data.message is string && data.message.size() >= 2 && data.message.size() <= 500 &&
+             data.severity in ['info', 'success', 'warning', 'urgent'] &&
+             data.active is bool &&
+             isValidId(data.createdBy) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAppRequest(data) {
+      return data.keys().hasAll(['userId', 'authorName', 'title', 'details', 'status', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['userId', 'authorName', 'title', 'details', 'status', 'adminNote', 'createdAt', 'updatedAt']) &&
+             isValidId(data.userId) &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+             data.details is string && data.details.size() >= 5 && data.details.size() <= 1000 &&
+             data.status in ['pending', 'approved', 'rejected', 'completed'] &&
+             (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 500)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- COLLECTIONS ---
+
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(uid) && isValidAdminMember(incoming()) && incoming().uid == uid && incoming().addedBy == request.auth.uid;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(uid) && uid != request.auth.uid;
+    }
+
+    match /config/{configId} {
+      allow get: if isValidId(configId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(configId) && isValidStoreConfig(incoming()) && incoming().updatedBy == request.auth.uid;
+      allow delete: if false;
+    }
+
+    match /apps/{appId} {
+      allow get: if isValidId(appId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isAdmin() && isValidId(appId) && isValidApp(incoming()) && incoming().createdBy == request.auth.uid;
+      allow update: if isSignedIn() && isValidId(appId) && isValidApp(incoming()) && (
+        (isAdmin() && incoming().createdBy == existing().createdBy && incoming().createdAt == existing().createdAt) ||
+        (existing().published == true &&
+         incoming().installCount == existing().installCount + 1 &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['installCount', 'updatedAt']))
+      );
+      allow delete: if isAdmin() && isValidId(appId);
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUser(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().blocked == false &&
+                       incoming().installsTotal == 0 &&
+                       (incoming().role == 'user' || (incoming().role == 'admin' && isAdmin()));
+      allow update: if isSignedIn() && isValidId(userId) && isValidUser(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+        isAdmin() ||
+        (isOwner(userId) &&
+         incoming().role == existing().role &&
+         incoming().blocked == existing().blocked &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'installsTotal', 'updatedAt', 'lastSeenAt']))
+      );
+      allow delete: if isAdmin() && isValidId(userId);
+
+      match /installed_apps/{appId} {
+        allow get, list: if isSignedIn() && (isOwner(userId) || isAdmin());
+        allow create, update: if isOwner(userId) && isValidId(userId) && isValidId(appId) &&
+                                 isValidInstalledApp(incoming()) && incoming().appId == appId;
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(appId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /saved_apps/{appId} {
+        allow get, list: if isSignedIn() && (isOwner(userId) || isAdmin());
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(appId) &&
+                         isValidSavedApp(incoming()) && incoming().appId == appId;
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(appId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    match /installs/{installId} {
+      allow get: if isSignedIn() && isValidId(installId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(installId) && isValidInstallEvent(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       exists(/databases/$(database)/documents/apps/$(incoming().appId));
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(installId);
+    }
+
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && (existing().hidden == false || (isSignedIn() && existing().userId == request.auth.uid) || isAdmin());
+      allow list: if resource.data.hidden == false || (isSignedIn() && resource.data.userId == request.auth.uid) || isAdmin();
+      allow create: if isSignedIn() && isValidId(reviewId) && isValidReview(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().hidden == false &&
+                       reviewId == incoming().appId + '_' + request.auth.uid &&
+                       exists(/databases/$(database)/documents/apps/$(incoming().appId));
+      allow update: if isSignedIn() && isValidId(reviewId) && isValidReview(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().appId == existing().appId &&
+                       incoming().createdAt == existing().createdAt && (
+        isAdmin() ||
+        (existing().userId == request.auth.uid &&
+         incoming().hidden == existing().hidden &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'comment', 'authorName', 'updatedAt']))
+      );
+      allow delete: if isSignedIn() && isValidId(reviewId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && (existing().active == true || isAdmin());
+      allow list: if resource.data.active == true || isAdmin();
+      allow create: if isAdmin() && isValidId(announcementId) && isValidAnnouncement(incoming()) && incoming().createdBy == request.auth.uid;
+      allow update: if isAdmin() && isValidId(announcementId) && isValidAnnouncement(incoming()) &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(announcementId);
+    }
+
+    match /app_requests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(requestId) && isValidAppRequest(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'pending' &&
+                       !('adminNote' in incoming());
+      allow update: if isAdmin() && isValidId(requestId) && isValidAppRequest(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt;
+      allow delete: if isSignedIn() && isValidId(requestId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+  }
+}
